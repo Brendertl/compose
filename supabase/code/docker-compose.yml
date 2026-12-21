@@ -10,11 +10,11 @@ name: supabase
 services:
 
   studio:
-    image: trafficlion/supabase-studio:node22.23.4-python-sec-20261024
+    image: trafficlion/remediation-supabase-studio-runtime:20261221
     pull_policy: build
     build:
-      context: ./python-security-20261024
-      dockerfile: Dockerfile.studio.python
+      context: ./runtime-security-20261221
+      dockerfile: Dockerfile.studio
     restart: unless-stopped
     healthcheck:
       test:
@@ -225,11 +225,11 @@ services:
 
   # To use S3 backed storage: docker compose -f docker-compose.yml -f docker-compose.s3.yml up
   storage:
-    image: trafficlion/supabase-storage:node22.23.4-python3.12.15-20261024
+    image: trafficlion/remediation-supabase-storage-runtime:20261221
     pull_policy: build
     build:
-      context: ./python-security-20261024
-      dockerfile: Dockerfile.storage.python
+      context: ./runtime-security-20261221
+      dockerfile: Dockerfile.storage
     restart: unless-stopped
     volumes:
       - ./volumes/storage:/var/lib/storage:z
@@ -287,11 +287,11 @@ services:
       IMGPROXY_ENABLE_WEBP_DETECTION: ${IMGPROXY_ENABLE_WEBP_DETECTION}
 
   meta:
-    image: trafficlion/supabase-meta:node22.23.4-20261024
+    image: trafficlion/remediation-supabase-meta-runtime:20261221
     pull_policy: build
     build:
-      context: ./node-security-20261024
-      dockerfile: Dockerfile.meta.node22
+      context: ./runtime-security-20261221
+      dockerfile: Dockerfile.meta
     restart: unless-stopped
     depends_on:
       db:
