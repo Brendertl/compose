@@ -1,0 +1,16 @@
+FROM node:22.24.0-bookworm-slim AS node_runtime
+FROM trafficlion/remediation-evolution-full-bounded:20261221 AS npm_runtime
+FROM node:22.24.0-bookworm-slim AS deps
+WORKDIR /patch
+RUN npm pack --ignore-scripts piscina@5.3.2 proxy-addr@2.0.8 tinypool@2.1.2 && mkdir piscina proxy-addr tinypool && tar -xzf piscina-5.3.2.tgz -C piscina --strip-components=1 && tar -xzf proxy-addr-2.0.8.tgz -C proxy-addr --strip-components=1 && tar -xzf tinypool-2.1.2.tgz -C tinypool --strip-components=1
+RUN node -e "for(const n of ['piscina','proxy-addr','tinypool']){const p=require('./'+n+'/package.json');console.log(n,p.version,JSON.stringify(p.dependencies||{}),JSON.stringify(p.optionalDependencies||{}))}"
+FROM supabase/postgres-meta:v1.1.1
+USER root
+COPY --from=node_runtime /usr/local/bin/node /usr/local/bin/node
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --with-new-pkgs && apt-get clean && rm -rf /var/lib/apt/lists/* /usr/local/lib/node_modules/npm /usr/src/app/node_modules/piscina /usr/src/app/node_modules/proxy-addr /usr/src/app/node_modules/oxfmt/node_modules/tinypool
+COPY --from=npm_runtime /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+COPY --from=deps /patch/piscina /usr/src/app/node_modules/piscina
+COPY --from=deps /patch/proxy-addr /usr/src/app/node_modules/proxy-addr
+COPY --from=deps /patch/tinypool /usr/src/app/node_modules/oxfmt/node_modules/tinypool
+ENV NODE_VERSION=22.24.0
+RUN node -e "require('piscina');require('proxy-addr');console.log('Runtime dependencies load')"

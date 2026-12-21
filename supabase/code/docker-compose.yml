@@ -118,7 +118,7 @@ services:
       - -h
       - localhost
       timeout: 5s
-    image: supabase/postgres:17.6.1.136
+    image: trafficlion/remediation-supabase-pg17-patched:20261221
     networks:
       default: null
       traffic_lion:
@@ -184,6 +184,10 @@ services:
       target: /etc/postgresql-custom
       type: volume
       volume: {}
+    pull_policy: build
+    build:
+      context: ./runtime-security-pg17-20261221
+      dockerfile: Dockerfile.db
   functions:
     command:
     - start
@@ -279,11 +283,15 @@ services:
       - fetch('http://localhost:8080/health').then((r) => {if (r.status !== 200) throw
         new Error(r.status)})
       timeout: 5s
-    image: supabase/postgres-meta:v1.1.1
+    image: trafficlion/remediation-supabase-meta17-patched:20261221
     init: true
     networks:
       default: null
     restart: unless-stopped
+    pull_policy: build
+    build:
+      context: ./runtime-security-pg17-20261221
+      dockerfile: Dockerfile.meta
   realtime:
     command:
     - /app/bin/server
