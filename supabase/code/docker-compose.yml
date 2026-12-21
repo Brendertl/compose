@@ -425,7 +425,7 @@ services:
       ]
 
   vector:
-    image: timberio/vector:0.28.1-alpine
+    image: trafficlion/remediation-supabase-vector:20261221
     restart: unless-stopped
     volumes:
       - ./volumes/logs/vector.yml:/etc/vector/vector.yml:ro,z
