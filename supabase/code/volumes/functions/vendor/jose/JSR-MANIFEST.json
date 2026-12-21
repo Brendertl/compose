@@ -1,0 +1,207 @@
+{
+  "manifest": {
+    "/LICENSE.md": {
+      "checksum": "sha256-8078b0829d6c3e9ecde2f003e1966e4cad3efc6e7a640efbab0313cc166b1af1",
+      "size": 1079
+    },
+    "/README.md": {
+      "checksum": "sha256-900de0744e6db225721fccfdf55b4692a6aa691e82e05d502cb8e4d28107e92a",
+      "size": 9405
+    },
+    "/jsr.json": {
+      "checksum": "sha256-bc76d053b44ca89ffa36569cee5df49afafa677285726b3652011a7b37d8a459",
+      "size": 1782
+    },
+    "/src/index.ts": {
+      "checksum": "sha256-a2ac1ec144c336ad16bdc30d99320e41fd063e121f662d5dd72e1ba5be81f99d",
+      "size": 4430
+    },
+    "/src/jwe/compact/decrypt.ts": {
+      "checksum": "sha256-c27925ae75987fa3cac84fc95d6a816a8a658d621161e8cd837e7086bed2c68a",
+      "size": 3552
+    },
+    "/src/jwe/compact/encrypt.ts": {
+      "checksum": "sha256-4a273c8b8a452f56a3a78bbb47a9fed19103085c3e81517119198628402c19b1",
+      "size": 3348
+    },
+    "/src/jwe/flattened/decrypt.ts": {
+      "checksum": "sha256-c1454958baca252dfb904076ab983c6ca74fe7a7bb1af0d2f9bba9828f0d8386",
+      "size": 4262
+    },
+    "/src/jwe/flattened/encrypt.ts": {
+      "checksum": "sha256-b2444b687face5410160e6c5702be4d6da6d5e7caf626e00e38fcb45ea99fc09",
+      "size": 4729
+    },
+    "/src/jwe/general/decrypt.ts": {
+      "checksum": "sha256-073c9bda99aac7b490c0c6711ac637c14c2d31842ef82768a8518a762fb4c7e2",
+      "size": 6558
+    },
+    "/src/jwe/general/encrypt.ts": {
+      "checksum": "sha256-dc657b4cc10f08d517a67f8568590c8d033457ee651934bb2c09fa483adbacc5",
+      "size": 9821
+    },
+    "/src/jwk/embedded.ts": {
+      "checksum": "sha256-7036f821078fe0eeb70634d6c2216f920250d499d989fbe2b007fcca974ae8fb",
+      "size": 2735
+    },
+    "/src/jwk/thumbprint.ts": {
+      "checksum": "sha256-36badc36a2764cf2b4ef51fe7e3707bd5292ceed83639842514fa7b301f710a8",
+      "size": 5258
+    },
+    "/src/jwks/local.ts": {
+      "checksum": "sha256-6ccc7ec2d682421f397be1b9958b479d0164174bb5822a8a3bf433ccf6edc2a9",
+      "size": 7190
+    },
+    "/src/jwks/remote.ts": {
+      "checksum": "sha256-906acf21ebc337cb97ae337671b8949e9cd382349bea0027b2d3a940b51f493e",
+      "size": 17158
+    },
+    "/src/jws/compact/sign.ts": {
+      "checksum": "sha256-eeb509b0a1eca0e81a1dc3fa2cbf3c6866ab6650f25aac70539a0505b7898487",
+      "size": 2199
+    },
+    "/src/jws/compact/verify.ts": {
+      "checksum": "sha256-472a100915484404d0030873cc45a882b63992e7f310b9b69c07aa7fcdeccd2d",
+      "size": 3869
+    },
+    "/src/jws/flattened/sign.ts": {
+      "checksum": "sha256-fc697a3d675ed2c47097a6ac4117ed82b5d00abcc66aff3e9ee4e1ba9ad1913e",
+      "size": 2494
+    },
+    "/src/jws/flattened/verify.ts": {
+      "checksum": "sha256-693470c8ddbc062b66461dd070be31baaa43afa032eecd9f1dedc24823033073",
+      "size": 3852
+    },
+    "/src/jws/general/sign.ts": {
+      "checksum": "sha256-5aafdd7b2eb448f204f8b2c65ea072bfeb65d51b244e47440f91c9c0a35857fd",
+      "size": 5582
+    },
+    "/src/jws/general/verify.ts": {
+      "checksum": "sha256-f623faa43f7734b139c1fda221565b5dc5ffd67cbea08322d133221a4efa16c1",
+      "size": 6877
+    },
+    "/src/jwt/decrypt.ts": {
+      "checksum": "sha256-209c0c9df7afb64e0df79721feba12d50b0db5d7eef71f441140d1ab5bda68a9",
+      "size": 6628
+    },
+    "/src/jwt/encrypt.ts": {
+      "checksum": "sha256-1e612f215fd37b09c37009e8737d71d5d921dd351e90cc0a98eb8f723510507f",
+      "size": 5262
+    },
+    "/src/jwt/sign.ts": {
+      "checksum": "sha256-430b89352402f03e18155de68ced0c0c1be7ac8a68b1add61c21ead4d34d80b4",
+      "size": 3549
+    },
+    "/src/jwt/unsecured.ts": {
+      "checksum": "sha256-848fefc332177992d143bdd019a015ba433aa6b8a3a7219c254c0339699a107e",
+      "size": 4385
+    },
+    "/src/jwt/verify.ts": {
+      "checksum": "sha256-cb116b0ed4b41ec0e6f13561243a2564ddb4fe9ec5fc2c60feb50aa3cbaa71be",
+      "size": 8025
+    },
+    "/src/key/export.ts": {
+      "checksum": "sha256-647b395525d1a54a377354fd056ccc8ff8c5f2d9667976260cfd8fbe10370263",
+      "size": 3420
+    },
+    "/src/key/generate_key_pair.ts": {
+      "checksum": "sha256-1c265db1afe4d33b401f3a56d8cf58db56be02e988d70ae80ec3fd6145c89519",
+      "size": 4570
+    },
+    "/src/key/generate_secret.ts": {
+      "checksum": "sha256-a4cc0ef55d72c1d3ea1441d32dc96c4c77c3db9fad5d2e54e804a7675fba83ac",
+      "size": 3988
+    },
+    "/src/key/import.ts": {
+      "checksum": "sha256-98bce12bbb698700ace71fd880118d6d79438ddba51f559bb70285be176a9c06",
+      "size": 11106
+    },
+    "/src/lib/asn1.ts": {
+      "checksum": "sha256-90118131f1538aa8cdd3612eacf179045b1c2c520658ff619a3b4d0631376eba",
+      "size": 10050
+    },
+    "/src/lib/buffer_utils.ts": {
+      "checksum": "sha256-eb4b24339c05ba23df1a9552acb44a5cca4f1a878be57885940bd42d9361f909",
+      "size": 3503
+    },
+    "/src/lib/content_encryption.ts": {
+      "checksum": "sha256-9f9ce1a63eb919e28339c35a01c41bf43250fc4270738aeed73aaaf54e9e5c78",
+      "size": 7445
+    },
+    "/src/lib/deflate.ts": {
+      "checksum": "sha256-0808bb7486562da6deb0f9b8da6865c9a485e6c17e48a533ff1fc856bcc37b0b",
+      "size": 2295
+    },
+    "/src/lib/jwe_algorithms.ts": {
+      "checksum": "sha256-f2875f3ce7ce1ba9105c075c34cbf83806371dbbbfe914e3e0441d19ae6cab80",
+      "size": 7015
+    },
+    "/src/lib/jwe_decrypt.ts": {
+      "checksum": "sha256-a27b858bbb4be22bb4f595e2689291b6076cec0426bd19d34dd02990a853b181",
+      "size": 14625
+    },
+    "/src/lib/jwe_encrypt.ts": {
+      "checksum": "sha256-bb177d58a513a0dc8fe4eca178e81273f4dc14e656a2f9cdf16f6b9b162f8c62",
+      "size": 9048
+    },
+    "/src/lib/jws_algorithms.ts": {
+      "checksum": "sha256-ba7160336a034bd6ed156b90a7496c5ae006791a5e403d221884f3d51e4032bb",
+      "size": 3335
+    },
+    "/src/lib/jws_sign.ts": {
+      "checksum": "sha256-2ce58a13b6155071afd5f0f5b0ed5e74eb8eac94357fa33deb756f1ce21f4762",
+      "size": 4407
+    },
+    "/src/lib/jws_verify.ts": {
+      "checksum": "sha256-93d325d5893a7c5502d0cc337aa28a5f433a6d6d2f030ec5debd592197122736",
+      "size": 8712
+    },
+    "/src/lib/jwt_claims_set.ts": {
+      "checksum": "sha256-5a3a8cfe1069d962ebcaf3fab93f626045d687c622cd6ad99142f508f724c70d",
+      "size": 10363
+    },
+    "/src/lib/key.ts": {
+      "checksum": "sha256-0c0fc01b294ed36958f47ae185714f3bcf5850d0ce9673fb3456a262670c8c84",
+      "size": 11477
+    },
+    "/src/lib/key_algorithm.ts": {
+      "checksum": "sha256-8c1e3e5445639a97386d141a9d6bc7497e2b38fed6d80334b77deed49b2175f4",
+      "size": 817
+    },
+    "/src/lib/key_descriptor.ts": {
+      "checksum": "sha256-f907d333ce46fe0d9c016a365bf3c9c8dd1f4b630d8a13ee43a0a3de91430e87",
+      "size": 2422
+    },
+    "/src/lib/key_management.ts": {
+      "checksum": "sha256-b532c07bb95dd699fb9150c029cdbaab2e2349f17502e14744b3c055776c13ce",
+      "size": 16960
+    },
+    "/src/lib/validate.ts": {
+      "checksum": "sha256-0a08b74f0c5a47ef511c628d5d4402e5ef090cc92ee26341024cccfd746b75d3",
+      "size": 7320
+    },
+    "/src/types.d.ts": {
+      "checksum": "sha256-64fe6aee4dcc5b38374735e97d564f85c0a67ce37aa0235023bdb0882395f92b",
+      "size": 33305
+    },
+    "/src/util/base64url.ts": {
+      "checksum": "sha256-7c65db826f54a2f4072cd3d88ec3cf8c2c8af999685facca796af8f627323c89",
+      "size": 1810
+    },
+    "/src/util/decode_jwt.ts": {
+      "checksum": "sha256-f4081c90633565f95e00568f63f79ce534b28ca5b5d6bfb7c5d8219d28824342",
+      "size": 2758
+    },
+    "/src/util/decode_protected_header.ts": {
+      "checksum": "sha256-be3b4f748492d14eb721fef69ae2ddaafd79debc166c07ac63a87b2c962823bc",
+      "size": 1819
+    },
+    "/src/util/errors.ts": {
+      "checksum": "sha256-3ea12b9f4088db16601812a69ed6344e79b97df4365d331cf32b3cc214441052",
+      "size": 17427
+    }
+  },
+  "package": "@panva/jose",
+  "source": "https://jsr.io/@panva/jose/6.3.1_meta.json",
+  "version": "6.3.1"
+}

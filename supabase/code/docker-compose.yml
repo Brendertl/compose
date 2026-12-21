@@ -1,509 +1,630 @@
-# Usage
-#   Start:              docker compose up
-#   With helpers:       docker compose -f docker-compose.yml -f ./dev/docker-compose.dev.yml up
-#   Stop:               docker compose down
-#   Destroy:            docker compose -f docker-compose.yml -f ./dev/docker-compose.dev.yml down -v --remove-orphans
-#   Reset everything:  ./reset.sh
-
 name: supabase
-
+networks:
+  default: {}
+  traffic_lion:
+    name: easypanel-traffic-lion
+    external: true
 services:
-
-  studio:
-    image: trafficlion/remediation-supabase-studio-runtime:20261221
-    pull_policy: build
-    build:
-      context: ./runtime-security-20261221
-      dockerfile: Dockerfile.studio
-    restart: unless-stopped
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "fetch('http://studio:3000/api/platform/profile').then((r) => {if
-            (r.status !== 200) throw new Error(r.status)})"
-        ]
-      timeout: 10s
-      interval: 5s
-      retries: 3
-    depends_on:
-      analytics:
-        condition: service_healthy
-    environment:
-      STUDIO_PG_META_URL: http://meta:8080
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-
-      DEFAULT_ORGANIZATION_NAME: ${STUDIO_DEFAULT_ORGANIZATION}
-      DEFAULT_PROJECT_NAME: ${STUDIO_DEFAULT_PROJECT}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-
-      SUPABASE_URL: http://kong:8000
-      SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}
-      SUPABASE_ANON_KEY: ${ANON_KEY}
-      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
-      AUTH_JWT_SECRET: ${JWT_SECRET}
-
-      LOGFLARE_API_KEY: ${LOGFLARE_API_KEY}
-      LOGFLARE_URL: http://analytics:4000
-      NEXT_PUBLIC_ENABLE_LOGS: true
-      # Comment to use Big Query backend for analytics
-      NEXT_ANALYTICS_BACKEND_PROVIDER: postgres
-      # Uncomment to use Big Query backend for analytics
-      # NEXT_ANALYTICS_BACKEND_PROVIDER: bigquery
-
-  kong:
-    image: kong:2.8.1
-    restart: unless-stopped
-    volumes:
-      # https://github.com/supabase/supabase/issues/12661
-      - ./volumes/api/kong.yml:/home/kong/temp.yml:ro,z
-    depends_on:
-      analytics:
-        condition: service_healthy
-    environment:
-      KONG_DATABASE: "off"
-      KONG_DECLARATIVE_CONFIG: /home/kong/kong.yml
-      # https://github.com/supabase/cli/issues/14
-      KONG_DNS_ORDER: LAST,A,CNAME
-      KONG_PLUGINS: request-transformer,cors,key-auth,acl,basic-auth
-      KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
-      KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
-      SUPABASE_ANON_KEY: ${ANON_KEY}
-      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
-      DASHBOARD_USERNAME: ${DASHBOARD_USERNAME}
-      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD}
-    # https://unix.stackexchange.com/a/294837
-    entrypoint: bash -c 'eval "echo \"$$(cat ~/temp.yml)\"" > ~/kong.yml &&
-      /docker-entrypoint.sh kong docker-start'
-
-  auth:
-    image: supabase/gotrue:v2.172.1
-    restart: unless-stopped
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--no-verbose",
-          "--tries=1",
-          "--spider",
-          "http://localhost:9999/health"
-        ]
-      timeout: 5s
-      interval: 5s
-      retries: 3
+  analytics:
     depends_on:
       db:
-        # Disable this if you are using an external Postgres database
         condition: service_healthy
-      analytics:
-        condition: service_healthy
+        required: true
     environment:
+      DB_DATABASE: _supabase
+      DB_HOSTNAME: ${POSTGRES_HOST}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_PORT: ${POSTGRES_PORT}
+      DB_SCHEMA: _analytics
+      DB_USERNAME: supabase_admin
+      LOGFLARE_FEATURE_FLAG_OVERRIDE: multibackend=true
+      LOGFLARE_NODE_HOST: 127.0.0.1
+      LOGFLARE_PRIVATE_ACCESS_TOKEN: ${LOGFLARE_PRIVATE_ACCESS_TOKEN}
+      LOGFLARE_PUBLIC_ACCESS_TOKEN: ${LOGFLARE_PUBLIC_ACCESS_TOKEN}
+      LOGFLARE_SHUTDOWN_WITHDRAWAL_TIMEOUT_MS: '0'
+      LOGFLARE_SINGLE_TENANT: 'true'
+      LOGFLARE_SUPABASE_MODE: 'true'
+      POSTGRES_BACKEND_SCHEMA: _analytics
+      POSTGRES_BACKEND_URL: postgresql://supabase_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/_supabase
+    healthcheck:
+      interval: 5s
+      retries: 10
+      start_period: 30s
+      test:
+      - CMD-SHELL
+      - curl -sSfL -o /dev/null http://localhost:4000/health
+      timeout: 5s
+    image: supabase/logflare:1.56.0
+    networks:
+      default: null
+    restart: unless-stopped
+  auth:
+    depends_on:
+      db:
+        condition: service_healthy
+        required: true
+    environment:
+      API_EXTERNAL_URL: ${API_EXTERNAL_URL}
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999
-      API_EXTERNAL_URL: ${API_EXTERNAL_URL}
-
-      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_CONN_MAX_IDLE_TIME: 1s
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
-
-      GOTRUE_SITE_URL: ${SITE_URL}
-      GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 10
+      GOTRUE_DB_MAX_POOL_SIZE: 10
       GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP}
-
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: ${ENABLE_ANONYMOUS_USERS}
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: ${ENABLE_EMAIL_SIGNUP}
+      GOTRUE_EXTERNAL_PHONE_ENABLED: ${ENABLE_PHONE_SIGNUP}
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_EXP: ${JWT_EXPIRY}
+      GOTRUE_JWT_ISSUER: ${API_EXTERNAL_URL}
       GOTRUE_JWT_SECRET: ${JWT_SECRET}
-
-      GOTRUE_EXTERNAL_EMAIL_ENABLED: ${ENABLE_EMAIL_SIGNUP}
-      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: ${ENABLE_ANONYMOUS_USERS}
       GOTRUE_MAILER_AUTOCONFIRM: ${ENABLE_EMAIL_AUTOCONFIRM}
-
-      # Uncomment to bypass nonce check in ID Token flow. Commonly set to true when using Google Sign In on mobile.
-      # GOTRUE_EXTERNAL_SKIP_NONCE_CHECK: true
-
-      # GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: true
-      # GOTRUE_SMTP_MAX_FREQUENCY: 1s
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: ${MAILER_URLPATHS_CONFIRMATION}
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: ${MAILER_URLPATHS_EMAIL_CHANGE}
+      GOTRUE_MAILER_URLPATHS_INVITE: ${MAILER_URLPATHS_INVITE}
+      GOTRUE_MAILER_URLPATHS_RECOVERY: ${MAILER_URLPATHS_RECOVERY}
+      GOTRUE_SITE_URL: ${SITE_URL}
+      GOTRUE_SMS_AUTOCONFIRM: ${ENABLE_PHONE_AUTOCONFIRM}
       GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL}
       GOTRUE_SMTP_HOST: ${SMTP_HOST}
-      GOTRUE_SMTP_PORT: ${SMTP_PORT}
-      GOTRUE_SMTP_USER: ${SMTP_USER}
       GOTRUE_SMTP_PASS: ${SMTP_PASS}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT}
       GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME}
-      GOTRUE_MAILER_URLPATHS_INVITE: ${MAILER_URLPATHS_INVITE}
-      GOTRUE_MAILER_URLPATHS_CONFIRMATION: ${MAILER_URLPATHS_CONFIRMATION}
-      GOTRUE_MAILER_URLPATHS_RECOVERY: ${MAILER_URLPATHS_RECOVERY}
-      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: ${MAILER_URLPATHS_EMAIL_CHANGE}
-
-      GOTRUE_EXTERNAL_PHONE_ENABLED: ${ENABLE_PHONE_SIGNUP}
-      GOTRUE_SMS_AUTOCONFIRM: ${ENABLE_PHONE_AUTOCONFIRM}
-      # Uncomment to enable custom access token hook. Please see: https://supabase.com/docs/guides/auth/auth-hooks for full list of hooks and additional details about custom_access_token_hook
-
-      # GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED: "true"
-      # GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI: "pg-functions://postgres/public/custom_access_token_hook"
-      # GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_SECRETS: "<standard-base64-secret>"
-
-      # GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_ENABLED: "true"
-      # GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_URI: "pg-functions://postgres/public/mfa_verification_attempt"
-
-      # GOTRUE_HOOK_PASSWORD_VERIFICATION_ATTEMPT_ENABLED: "true"
-      # GOTRUE_HOOK_PASSWORD_VERIFICATION_ATTEMPT_URI: "pg-functions://postgres/public/password_verification_attempt"
-
-      # GOTRUE_HOOK_SEND_SMS_ENABLED: "false"
-      # GOTRUE_HOOK_SEND_SMS_URI: "pg-functions://postgres/public/custom_access_token_hook"
-      # GOTRUE_HOOK_SEND_SMS_SECRETS: "v1,whsec_VGhpcyBpcyBhbiBleGFtcGxlIG9mIGEgc2hvcnRlciBCYXNlNjQgc3RyaW5n"
-
-      # GOTRUE_HOOK_SEND_EMAIL_ENABLED: "false"
-      # GOTRUE_HOOK_SEND_EMAIL_URI: "http://host.docker.internal:54321/functions/v1/email_sender"
-      # GOTRUE_HOOK_SEND_EMAIL_SECRETS: "v1,whsec_VGhpcyBpcyBhbiBleGFtcGxlIG9mIGEgc2hvcnRlciBCYXNlNjQgc3RyaW5n"
-
-  rest:
-    image: postgrest/postgrest:v12.2.12
-    restart: unless-stopped
-    depends_on:
-      db:
-        # Disable this if you are using an external Postgres database
-        condition: service_healthy
-      analytics:
-        condition: service_healthy
-    environment:
-      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
-      PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS}
-      PGRST_DB_ANON_ROLE: anon
-      PGRST_JWT_SECRET: ${JWT_SECRET}
-      PGRST_DB_USE_LEGACY_GUCS: "false"
-      PGRST_APP_SETTINGS_JWT_SECRET: ${JWT_SECRET}
-      PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY}
-    command: [ "postgrest" ]
-
-  realtime:
-    # This container name looks inconsistent but is correct because realtime constructs tenant id by parsing the subdomain
-    image: supabase/realtime:v2.34.47
-    restart: unless-stopped
-    depends_on:
-      db:
-        # Disable this if you are using an external Postgres database
-        condition: service_healthy
-      analytics:
-        condition: service_healthy
+      GOTRUE_SMTP_USER: ${SMTP_USER}
+      GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS}
     healthcheck:
+      interval: 5s
+      retries: 3
       test:
-        [
-          "CMD",
-          "curl",
-          "-sSfL",
-          "--head",
-          "-o",
-          "/dev/null",
-          "-H",
-          "Authorization: Bearer ${ANON_KEY}",
-          "http://localhost:4000/api/tenants/realtime-dev/health"
-        ]
+      - CMD
+      - wget
+      - --no-verbose
+      - --tries=1
+      - --spider
+      - http://localhost:9999/health
       timeout: 5s
-      interval: 5s
-      retries: 3
-    environment:
-      PORT: 4000
-      DB_HOST: ${POSTGRES_HOST}
-      DB_PORT: ${POSTGRES_PORT}
-      DB_USER: supabase_admin
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
-      DB_NAME: ${POSTGRES_DB}
-      DB_AFTER_CONNECT_QUERY: 'SET search_path TO _realtime'
-      DB_ENC_KEY: supabaserealtime
-      API_JWT_SECRET: ${JWT_SECRET}
-      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
-      ERL_AFLAGS: -proto_dist inet_tcp
-      DNS_NODES: "''"
-      RLIMIT_NOFILE: "10000"
-      APP_NAME: realtime
-      SEED_SELF_HOST: true
-      RUN_JANITOR: true
-
-  # To use S3 backed storage: docker compose -f docker-compose.yml -f docker-compose.s3.yml up
-  storage:
-    image: trafficlion/remediation-supabase-storage-runtime:20261221
-    pull_policy: build
-    build:
-      context: ./runtime-security-20261221
-      dockerfile: Dockerfile.storage
+    image: supabase/gotrue:v2.200.0
+    networks:
+      default: null
     restart: unless-stopped
-    volumes:
-      - ./volumes/storage:/var/lib/storage:z
+  db:
+    command:
+    - postgres
+    - -c
+    - config_file=/etc/postgresql/postgresql.conf
+    - -c
+    - log_min_messages=fatal
+    environment:
+      JWT_EXP: ${JWT_EXPIRY}
+      PGDATABASE: ${POSTGRES_DB}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGPORT: ${POSTGRES_PORT}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: /var/run/postgresql
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PORT: ${POSTGRES_PORT}
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--no-verbose",
-          "--tries=1",
-          "--spider",
-          "http://storage:5000/status"
-        ]
-      timeout: 5s
-      interval: 5s
-      retries: 3
-    depends_on:
-      db:
-        # Disable this if you are using an external Postgres database
-        condition: service_healthy
-      rest:
-        condition: service_started
-      imgproxy:
-        condition: service_started
-    environment:
-      ANON_KEY: ${ANON_KEY}
-      SERVICE_KEY: ${SERVICE_ROLE_KEY}
-      POSTGREST_URL: http://rest:3000
-      PGRST_JWT_SECRET: ${JWT_SECRET}
-      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
-      FILE_SIZE_LIMIT: 52428800
-      STORAGE_BACKEND: file
-      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
-      TENANT_ID: stub
-      # TODO: https://github.com/supabase/storage-api/issues/55
-      REGION: stub
-      GLOBAL_S3_BUCKET: stub
-      ENABLE_IMAGE_TRANSFORMATION: "true"
-      IMGPROXY_URL: http://imgproxy:5001
-
-  imgproxy:
-    image: darthsim/imgproxy:v3.8.0
-    restart: unless-stopped
-    volumes:
-      - ./volumes/storage:/var/lib/storage:z
-    healthcheck:
-      test: [ "CMD", "imgproxy", "health" ]
-      timeout: 5s
-      interval: 5s
-      retries: 3
-    environment:
-      IMGPROXY_BIND: ":5001"
-      IMGPROXY_LOCAL_FILESYSTEM_ROOT: /
-      IMGPROXY_USE_ETAG: "true"
-      IMGPROXY_ENABLE_WEBP_DETECTION: ${IMGPROXY_ENABLE_WEBP_DETECTION}
-
-  meta:
-    image: trafficlion/remediation-supabase-meta-runtime:20261221
-    pull_policy: build
-    build:
-      context: ./runtime-security-20261221
-      dockerfile: Dockerfile.meta
-    restart: unless-stopped
-    depends_on:
-      db:
-        # Disable this if you are using an external Postgres database
-        condition: service_healthy
-      analytics:
-        condition: service_healthy
-    environment:
-      PG_META_PORT: 8080
-      PG_META_DB_HOST: ${POSTGRES_HOST}
-      PG_META_DB_PORT: ${POSTGRES_PORT}
-      PG_META_DB_NAME: ${POSTGRES_DB}
-      PG_META_DB_USER: supabase_admin
-      PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
-
-  functions:
-    image: supabase/edge-runtime:v1.67.4
-    restart: unless-stopped
-    volumes:
-      - ./volumes/functions:/home/deno/functions:Z
-    depends_on:
-      analytics:
-        condition: service_healthy
-    environment:
-      JWT_SECRET: ${JWT_SECRET}
-      SUPABASE_URL: http://kong:8000
-      SUPABASE_ANON_KEY: ${ANON_KEY}
-      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
-      SUPABASE_DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
-      # TODO: Allow configuring VERIFY_JWT per function. This PR might help: https://github.com/supabase/cli/pull/786
-      VERIFY_JWT: "${FUNCTIONS_VERIFY_JWT}"
-    command: [ "start", "--main-service", "/home/deno/functions/main" ]
-
-  analytics:
-    image: supabase/logflare:1.12.0
-    restart: unless-stopped
-    # Uncomment to use Big Query backend for analytics
-    # volumes:
-    #   - type: bind
-    #     source: ${PWD}/gcloud.json
-    #     target: /opt/app/rel/logflare/bin/gcloud.json
-    #     read_only: true
-    healthcheck:
-      test: [ "CMD", "curl", "http://localhost:4000/health" ]
-      timeout: 5s
       interval: 5s
       retries: 10
-    depends_on:
-      db:
-        # Disable this if you are using an external Postgres database
-        condition: service_healthy
-    environment:
-      LOGFLARE_NODE_HOST: 127.0.0.1
-      DB_USERNAME: supabase_admin
-      DB_DATABASE: _supabase
-      DB_HOSTNAME: ${POSTGRES_HOST}
-      DB_PORT: ${POSTGRES_PORT}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
-      DB_SCHEMA: _analytics
-      LOGFLARE_API_KEY: ${LOGFLARE_API_KEY}
-      LOGFLARE_SINGLE_TENANT: true
-      LOGFLARE_SUPABASE_MODE: true
-      LOGFLARE_MIN_CLUSTER_SIZE: 1
-
-      # Comment variables to use Big Query backend for analytics
-      POSTGRES_BACKEND_URL: postgresql://supabase_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/_supabase
-      POSTGRES_BACKEND_SCHEMA: _analytics
-      LOGFLARE_FEATURE_FLAG_OVERRIDE: multibackend=true
-      # Uncomment to use Big Query backend for analytics
-      # GOOGLE_PROJECT_ID: ${GOOGLE_PROJECT_ID}
-      # GOOGLE_PROJECT_NUMBER: ${GOOGLE_PROJECT_NUMBER}
-
-      # Comment out everything below this point if you are using an external Postgres database
-  db:
-    image: trafficlion/supabase-postgres:15.8.1.060-python3.13.17-20261024
-    pull_policy: build
-    build:
-      context: ./python-security-20261024
-      dockerfile: Dockerfile.db.python
-    restart: unless-stopped
-    
+      test:
+      - CMD
+      - pg_isready
+      - -U
+      - postgres
+      - -h
+      - localhost
+      timeout: 5s
+    image: supabase/postgres:17.6.1.136
     networks:
-      default: {}
+      default: null
       traffic_lion:
         aliases:
-          - supabase-db
-          
-    volumes:
-      - ./volumes/db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:Z
-      # Must be superuser to create event trigger
-      - ./volumes/db/webhooks.sql:/docker-entrypoint-initdb.d/init-scripts/98-webhooks.sql:Z
-      # Must be superuser to alter reserved role
-      - ./volumes/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:Z
-      # Initialize the database settings with JWT_SECRET and JWT_EXP
-      - ./volumes/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:Z
-      # PGDATA directory is persisted between restarts
-      - ./volumes/db/data:/var/lib/postgresql/data:Z
-      # Changes required for internal supabase data such as _analytics
-      - ./volumes/db/_supabase.sql:/docker-entrypoint-initdb.d/migrations/97-_supabase.sql:Z
-      # Changes required for Analytics support
-      - ./volumes/db/logs.sql:/docker-entrypoint-initdb.d/migrations/99-logs.sql:Z
-      # Changes required for Pooler support
-      - ./volumes/db/pooler.sql:/docker-entrypoint-initdb.d/migrations/99-pooler.sql:Z
-      # Use named volume to persist pgsodium decryption key between restarts
-      - db-config:/etc/postgresql-custom
-    healthcheck:
-      test: [ "CMD", "pg_isready", "-U", "postgres", "-h", "localhost" ]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    depends_on:
-      vector:
-        condition: service_healthy
-    environment:
-      POSTGRES_HOST: /var/run/postgresql
-      PGPORT: ${POSTGRES_PORT}
-      POSTGRES_PORT: ${POSTGRES_PORT}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: ${POSTGRES_DB}
-      POSTGRES_DB: ${POSTGRES_DB}
-      JWT_SECRET: ${JWT_SECRET}
-      JWT_EXP: ${JWT_EXPIRY}
-    command:
-      [
-        "postgres",
-        "-c",
-        "config_file=/etc/postgresql/postgresql.conf",
-        "-c",
-        "log_min_messages=fatal" # prevents Realtime polling queries from appearing in logs
-      ]
-
-  vector:
-    image: trafficlion/remediation-supabase-vector:20261221
+        - supabase-db
     restart: unless-stopped
     volumes:
-      - ./volumes/logs/vector.yml:/etc/vector/vector.yml:ro,z
-      - ${DOCKER_SOCKET_LOCATION}:/var/run/docker.sock:ro,z
+    - bind:
+        create_host_path: true
+        selinux: Z
+      source: ./volumes/db/realtime.sql
+      target: /docker-entrypoint-initdb.d/migrations/99-realtime.sql
+      type: bind
+    - bind:
+        create_host_path: true
+        selinux: Z
+      source: ./volumes/db/webhooks.sql
+      target: /docker-entrypoint-initdb.d/init-scripts/98-webhooks.sql
+      type: bind
+    - bind:
+        create_host_path: true
+        selinux: Z
+      source: ./volumes/db/roles.sql
+      target: /docker-entrypoint-initdb.d/init-scripts/99-roles.sql
+      type: bind
+    - bind:
+        create_host_path: true
+        selinux: Z
+      source: ./volumes/db/jwt.sql
+      target: /docker-entrypoint-initdb.d/init-scripts/99-jwt.sql
+      type: bind
+    - bind:
+        create_host_path: true
+        selinux: Z
+      source: ./volumes/db/data
+      target: /var/lib/postgresql/data
+      type: bind
+    - bind:
+        create_host_path: true
+        selinux: Z
+      source: ./volumes/db/_supabase.sql
+      target: /docker-entrypoint-initdb.d/migrations/97-_supabase.sql
+      type: bind
+    - bind:
+        create_host_path: true
+        selinux: Z
+      source: ./volumes/db/logs.sql
+      target: /docker-entrypoint-initdb.d/migrations/99-logs.sql
+      type: bind
+    - bind:
+        create_host_path: true
+        selinux: Z
+      source: ./volumes/db/pooler.sql
+      target: /docker-entrypoint-initdb.d/migrations/99-pooler.sql
+      type: bind
+    - bind:
+        create_host_path: true
+        selinux: Z
+      source: ./volumes/db/privileges.sql
+      target: /docker-entrypoint-initdb.d/migrations/99-privileges.sql
+      type: bind
+    - source: db-config
+      target: /etc/postgresql-custom
+      type: volume
+      volume: {}
+  functions:
+    command:
+    - start
+    - --user-worker-request-idle-timeout
+    - '150000'
+    - --event-worker
+    - /home/deno/functions/main/events
+    - --main-service
+    - /home/deno/functions/main
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}
+      SUPABASE_PUBLISHABLE_KEYS: '{"default":"${SUPABASE_PUBLISHABLE_KEY:-}"}'
+      SUPABASE_SECRET_KEYS: '{"default":"${SUPABASE_SECRET_KEY:-}"}'
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SUPABASE_URL: http://api-gw:8000
+      VERIFY_JWT: ${FUNCTIONS_VERIFY_JWT}
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--no-verbose",
-          "--tries=1",
-          "--spider",
-          "http://vector:9001/health"
-        ]
-      timeout: 5s
       interval: 5s
       retries: 3
-    environment:
-      LOGFLARE_API_KEY: ${LOGFLARE_API_KEY}
-    command: [ "--config", "/etc/vector/vector.yml" ]
-    security_opt:
-      - "label=disable"
-
-  # Update the DATABASE_URL if you are using an external Postgres database
-  supavisor:
-    image: supabase/supavisor:2.5.1
+      test:
+      - CMD-SHELL
+      - timeout 1 bash -c '</dev/tcp/127.0.0.1/9000'
+      timeout: 5s
+    image: supabase/edge-runtime:v1.82.0
+    mem_limit: ${FUNCTIONS_MEMORY_LIMIT:-2g}
+    networks:
+      default: null
     restart: unless-stopped
     volumes:
-      - ./volumes/pooler/pooler.exs:/etc/pooler/pooler.exs:ro,z
+    - bind:
+        create_host_path: true
+        selinux: z
+      source: ./volumes/functions
+      target: /home/deno/functions
+      type: bind
+    - source: deno-cache
+      target: /root/.cache/deno
+      type: volume
+      volume: {}
+  imgproxy:
+    environment:
+      IMGPROXY_AUTO_WEBP: ${IMGPROXY_AUTO_WEBP}
+      IMGPROXY_BIND: :5001
+      IMGPROXY_FORMAT_QUALITY: jpeg=80,avif=62,webp=80
+      IMGPROXY_JPEG_PROGRESSIVE: 'true'
+      IMGPROXY_LOCAL_FILESYSTEM_ROOT: /
+      IMGPROXY_MAX_ANIMATION_FRAMES: 150
+      IMGPROXY_MAX_SRC_FILE_SIZE: 52428800
+      IMGPROXY_MAX_SRC_RESOLUTION: 16.8
+      IMGPROXY_USE_ETAG: 'false'
     healthcheck:
+      interval: 5s
+      retries: 3
       test:
-        [
-          "CMD",
-          "curl",
-          "-sSfL",
-          "--head",
-          "-o",
-          "/dev/null",
-          "http://127.0.0.1:4000/api/health"
-        ]
-      interval: 10s
+      - CMD
+      - imgproxy
+      - health
       timeout: 5s
-      retries: 5
+    image: ghcr.io/imgproxy/imgproxy:v4.0.25
+    networks:
+      default: null
+    restart: unless-stopped
+    volumes:
+    - bind:
+        create_host_path: true
+        selinux: z
+      source: ./volumes/storage
+      target: /var/lib/storage
+      type: bind
+  meta:
     depends_on:
       db:
         condition: service_healthy
+        required: true
+    environment:
+      CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
+      PG_META_DB_HOST: ${POSTGRES_HOST}
+      PG_META_DB_NAME: ${POSTGRES_DB}
+      PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      PG_META_DB_PORT: ${POSTGRES_PORT}
+      PG_META_DB_USER: postgres
+      PG_META_PORT: 8080
+    healthcheck:
+      interval: 5s
+      retries: 3
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://localhost:8080/health').then((r) => {if (r.status !== 200) throw
+        new Error(r.status)})
+      timeout: 5s
+    image: supabase/postgres-meta:v1.1.1
+    init: true
+    networks:
+      default: null
+    restart: unless-stopped
+  realtime:
+    command:
+    - /app/bin/server
+    depends_on:
+      db:
+        condition: service_healthy
+        required: true
+    entrypoint:
+    - /bin/sh
+    - /docker-entrypoint.sh
+    environment:
+      API_JWT_SECRET: ${JWT_SECRET}
+      APP_NAME: realtime
+      CLUSTER_STRATEGIES: ''
+      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
+      DB_ENC_KEY: ${REALTIME_DB_ENC_KEY:-supabaserealtime}
+      DB_HOST: ${POSTGRES_HOST}
+      DB_NAME: ${POSTGRES_DB}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_PORT: ${POSTGRES_PORT}
+      DB_USER: supabase_admin
+      DISABLE_HEALTHCHECK_LOGGING: 'true'
+      ERL_AFLAGS: -proto_dist inet_tcp
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      METRICS_JWT_SECRET: ${JWT_SECRET}
+      PORT: 4000
+      RELEASE_COOKIE: ${RELEASE_COOKIE:-}
+      RLIMIT_NOFILE: '10000'
+      RUN_JANITOR: 'true'
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      SEED_SELF_HOST: 'true'
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 10s
+      test:
+      - CMD-SHELL
+      - 'curl -sSfL --head -o /dev/null -H "Authorization: Bearer ${ANON_KEY}" http://localhost:4000/api/tenants/realtime-dev/health'
+      timeout: 5s
+    image: supabase/realtime:v2.190.20
+    networks:
+      default: null
+    restart: unless-stopped
+    volumes:
+    - bind:
+        create_host_path: true
+        selinux: z
+      read_only: true
+      source: ./volumes/realtime/docker-entrypoint.sh
+      target: /docker-entrypoint.sh
+      type: bind
+  rest:
+    command:
+    - postgrest
+    depends_on:
+      db:
+        condition: service_healthy
+        required: true
+    environment:
+      PGRST_ADMIN_SERVER_HOST: localhost
+      PGRST_ADMIN_SERVER_PORT: 3001
+      PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY}
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_EXTRA_SEARCH_PATH: ${PGRST_DB_EXTRA_SEARCH_PATH:-public}
+      PGRST_DB_MAX_ROWS: ${PGRST_DB_MAX_ROWS:-1000}
+      PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS}
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      PGRST_JWT_SECRET: ${JWT_JWKS:-${JWT_SECRET}}
+    healthcheck:
+      interval: 5s
+      retries: 3
+      test:
+      - CMD
+      - postgrest
+      - --ready
+      timeout: 5s
+    image: postgrest/postgrest:v14.18
+    networks:
+      default: null
+    restart: unless-stopped
+  storage:
+    depends_on:
+      db:
+        condition: service_healthy
+        required: true
+      imgproxy:
+        condition: service_started
+        required: true
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      ENABLE_IMAGE_TRANSFORMATION: 'true'
+      FILE_SIZE_LIMIT: 52428800
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      GLOBAL_S3_BUCKET: ${GLOBAL_S3_BUCKET}
+      IMGPROXY_URL: http://imgproxy:5001
+      REGION: ${REGION}
+      REQUEST_ALLOW_X_FORWARDED_PATH: 'true'
+      S3_PROTOCOL_ACCESS_KEY_ID: ${S3_PROTOCOL_ACCESS_KEY_ID}
+      S3_PROTOCOL_ACCESS_KEY_SECRET: ${S3_PROTOCOL_ACCESS_KEY_SECRET}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      STORAGE_BACKEND: file
+      STORAGE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}
+      TENANT_ID: ${STORAGE_TENANT_ID}
+      UPLOAD_SIGNED_URL_EXPIRATION_TIME: 7200
+    healthcheck:
+      interval: 5s
+      retries: 3
+      start_period: 10s
+      test:
+      - CMD
+      - wget
+      - --no-verbose
+      - --tries=1
+      - --spider
+      - http://storage:5000/status
+      timeout: 5s
+    image: supabase/storage-api:v1.112.8
+    networks:
+      default: null
+    restart: unless-stopped
+    volumes:
+    - bind:
+        create_host_path: true
+        selinux: z
+      source: ./volumes/storage
+      target: /var/lib/storage
+      type: bind
+  studio:
+    depends_on:
       analytics:
         condition: service_healthy
+        required: true
     environment:
-      PORT: 4000
-      POSTGRES_PORT: ${POSTGRES_PORT}
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      DATABASE_URL: ecto://supabase_admin:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/_supabase
-      CLUSTER_POSTGRES: true
-      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
-      VAULT_ENC_KEY: ${VAULT_ENC_KEY}
+    - AUTH_JWT_SECRET=${JWT_SECRET}
+    - DEFAULT_ORGANIZATION_NAME=${STUDIO_DEFAULT_ORGANIZATION}
+    - DEFAULT_PROJECT_NAME=${STUDIO_DEFAULT_PROJECT}
+    - EDGE_FUNCTIONS_MANAGEMENT_FOLDER=/app/edge-functions
+    - ENABLED_FEATURES_LOGS_ALL=true
+    - HOSTNAME=0.0.0.0
+    - OPENAI_API_KEY=${OPENAI_API_KEY}
+    - PGRST_DB_EXTRA_SEARCH_PATH=${PGRST_DB_EXTRA_SEARCH_PATH:-public}
+    - PGRST_DB_MAX_ROWS=${PGRST_DB_MAX_ROWS:-1000}
+    - PGRST_DB_SCHEMAS=${PGRST_DB_SCHEMAS}
+    - PG_META_CRYPTO_KEY=${PG_META_CRYPTO_KEY}
+    - POSTGRES_DB=${POSTGRES_DB}
+    - POSTGRES_HOST=${POSTGRES_HOST}
+    - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    - POSTGRES_PORT=${POSTGRES_PORT}
+    - POSTGRES_USER_READ_WRITE=postgres
+    - SNIPPETS_MANAGEMENT_FOLDER=/app/snippets
+    - STUDIO_PG_META_URL=http://meta:8080
+    - SUPABASE_ANON_KEY=${ANON_KEY}
+    - SUPABASE_PUBLIC_URL=${SUPABASE_PUBLIC_URL}
+    - SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}
+    - SUPABASE_SECRET_KEY=${SUPABASE_SECRET_KEY}
+    - SUPABASE_SERVICE_KEY=${SERVICE_ROLE_KEY}
+    - SUPABASE_URL=http://api-gw:8000
+    - LOGFLARE_PRIVATE_ACCESS_TOKEN=${LOGFLARE_PRIVATE_ACCESS_TOKEN}
+    - LOGFLARE_URL=http://analytics:4000
+    healthcheck:
+      interval: 5s
+      retries: 3
+      start_period: 20s
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://localhost:3000/api/platform/profile').then((r) => {if (r.status
+        !== 200) throw new Error(r.status)})
+      timeout: 10s
+    image: supabase/studio:2026.12.21-sha-0ceff90
+    init: true
+    networks:
+      default: null
+    restart: unless-stopped
+    volumes:
+    - bind:
+        create_host_path: true
+        selinux: z
+      source: ./volumes/snippets
+      target: /app/snippets
+      type: bind
+    - bind:
+        create_host_path: true
+        selinux: z
+      read_only: true
+      source: ./volumes/functions
+      target: /app/edge-functions
+      type: bind
+  supavisor:
+    command:
+    - /bin/sh
+    - -c
+    - /app/bin/migrate && /app/bin/supavisor eval "$$(cat /etc/pooler/pooler.exs)"
+      && /app/bin/server
+    depends_on:
+      db:
+        condition: service_healthy
+        required: true
+    environment:
       API_JWT_SECRET: ${JWT_SECRET}
-      METRICS_JWT_SECRET: ${JWT_SECRET}
-      REGION: local
+      CLUSTER_POSTGRES: 'true'
+      DATABASE_URL: ecto://supabase_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/_supabase
+      DB_POOL_SIZE: ${POOLER_DB_POOL_SIZE}
       ERL_AFLAGS: -proto_dist inet_tcp
-      POOLER_TENANT_ID: ${POOLER_TENANT_ID}
+      METRICS_JWT_SECRET: ${JWT_SECRET}
       POOLER_DEFAULT_POOL_SIZE: ${POOLER_DEFAULT_POOL_SIZE}
       POOLER_MAX_CLIENT_CONN: ${POOLER_MAX_CLIENT_CONN}
       POOLER_POOL_MODE: transaction
+      POOLER_TENANT_ID: ${POOLER_TENANT_ID}
+      PORT: 4000
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PORT: ${POSTGRES_PORT}
+      REGION: local
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      VAULT_ENC_KEY: ${VAULT_ENC_KEY}
+    healthcheck:
+      interval: 10s
+      retries: 10
+      start_period: 30s
+      test:
+      - CMD
+      - curl
+      - -sSfL
+      - --head
+      - -o
+      - /dev/null
+      - http://127.0.0.1:4000/api/health
+      timeout: 5s
+    image: supabase/supavisor:2.10.6
+    networks:
+      default: null
+    restart: unless-stopped
+    volumes:
+    - bind:
+        create_host_path: true
+        selinux: z
+      read_only: true
+      source: ./volumes/pooler/pooler.exs
+      target: /etc/pooler/pooler.exs
+      type: bind
+  vector:
     command:
-      [
-        "/bin/sh",
-        "-c",
-        "/app/bin/migrate && /app/bin/supavisor eval \"$$(cat
-          /etc/pooler/pooler.exs)\" && /app/bin/server"
-      ]
-
+    - --config
+    - /etc/vector/vector.yml
+    depends_on:
+      analytics:
+        condition: service_healthy
+        required: true
+    environment:
+      LOGFLARE_PUBLIC_ACCESS_TOKEN: ${LOGFLARE_PUBLIC_ACCESS_TOKEN}
+      VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION: 'true'
+    healthcheck:
+      interval: 5s
+      retries: 3
+      test:
+      - CMD-SHELL
+      - wget --no-verbose --tries=1 --spider http://vector:9001/health
+      timeout: 5s
+    image: timberio/vector:0.62.0-alpine
+    networks:
+      default: null
+    restart: unless-stopped
+    security_opt:
+    - label=disable
+    volumes:
+    - bind:
+        create_host_path: true
+        selinux: z
+      read_only: true
+      source: ./volumes/logs/vector.yml
+      target: /etc/vector/vector.yml
+      type: bind
+    - bind:
+        create_host_path: false
+      read_only: true
+      source: ${DOCKER_SOCKET_LOCATION}
+      target: /var/run/docker.sock
+      type: bind
+  kong:
+    dns_opt:
+    - ndots:1
+    dns_search: .
+    entrypoint:
+    - /bin/sh
+    - /docker-entrypoint.sh
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      ANON_KEY_ASYMMETRIC: ${ANON_KEY_ASYMMETRIC:-}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD}
+      DASHBOARD_USERNAME: ${DASHBOARD_USERNAME}
+      SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SERVICE_ROLE_KEY_ASYMMETRIC: ${SERVICE_ROLE_KEY_ASYMMETRIC:-}
+      SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+    healthcheck:
+      interval: 10s
+      retries: 3
+      test:
+      - CMD-SHELL
+      - timeout 1 bash -c '</dev/tcp/127.0.0.1/8000'
+      timeout: 5s
+    image: envoyproxy/envoy:v1.39.6
+    networks:
+      default:
+        aliases:
+        - envoy
+        - kong
+        - api-gw
+    restart: unless-stopped
+    volumes:
+    - bind:
+        create_host_path: true
+      read_only: true
+      source: ./volumes/api/envoy/envoy.yaml
+      target: /etc/envoy/envoy.yaml
+      type: bind
+    - bind:
+        create_host_path: true
+      read_only: true
+      source: ./volumes/api/envoy/cds.yaml
+      target: /etc/envoy/cds.yaml
+      type: bind
+    - bind:
+        create_host_path: true
+      read_only: true
+      source: ./volumes/api/envoy/lds.template.yaml
+      target: /etc/envoy/lds.template.yaml
+      type: bind
+    - bind:
+        create_host_path: true
+      read_only: true
+      source: ./volumes/api/envoy/docker-entrypoint.sh
+      target: /docker-entrypoint.sh
+      type: bind
 volumes:
   db-config:
-  
-networks:
-  default:
-  traffic_lion:
-    external: true
-    name: easypanel-traffic-lion
+    name: traffic-lion_supabase_db-config-pg17
+  deno-cache: {}
