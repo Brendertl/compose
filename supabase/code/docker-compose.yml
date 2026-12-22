@@ -34,10 +34,14 @@ services:
       - CMD-SHELL
       - curl -sSfL -o /dev/null http://localhost:4000/health
       timeout: 5s
-    image: supabase/logflare:1.56.0
+    image: trafficlion/remediation-high-supabase-analytics:20261222
     networks:
       default: null
     restart: unless-stopped
+    pull_policy: build
+    build:
+      context: ./runtime-security-high-20261222
+      dockerfile: Dockerfile.analytics
   auth:
     depends_on:
       db:
@@ -87,10 +91,14 @@ services:
       - --spider
       - http://localhost:9999/health
       timeout: 5s
-    image: supabase/gotrue:v2.200.0
+    image: trafficlion/remediation-high-supabase-auth:20261222
     networks:
       default: null
     restart: unless-stopped
+    pull_policy: build
+    build:
+      context: ./runtime-security-high-20261222
+      dockerfile: Dockerfile.auth
   db:
     command:
     - postgres
@@ -118,7 +126,7 @@ services:
       - -h
       - localhost
       timeout: 5s
-    image: trafficlion/remediation-supabase-pg17-patched:20261221
+    image: trafficlion/remediation-high-supabase-db:20261222
     networks:
       default: null
       traffic_lion:
@@ -186,7 +194,7 @@ services:
       volume: {}
     pull_policy: build
     build:
-      context: ./runtime-security-pg17-20261221
+      context: ./runtime-security-high-20261222
       dockerfile: Dockerfile.db
   functions:
     command:
@@ -214,7 +222,7 @@ services:
       - CMD-SHELL
       - timeout 1 bash -c '</dev/tcp/127.0.0.1/9000'
       timeout: 5s
-    image: supabase/edge-runtime:v1.82.0
+    image: trafficlion/remediation-high-supabase-functions:20261222
     mem_limit: ${FUNCTIONS_MEMORY_LIMIT:-2g}
     networks:
       default: null
@@ -230,6 +238,10 @@ services:
       target: /root/.cache/deno
       type: volume
       volume: {}
+    pull_policy: build
+    build:
+      context: ./runtime-security-high-20261222
+      dockerfile: Dockerfile.functions
   imgproxy:
     environment:
       IMGPROXY_AUTO_WEBP: ${IMGPROXY_AUTO_WEBP}
@@ -249,7 +261,7 @@ services:
       - imgproxy
       - health
       timeout: 5s
-    image: ghcr.io/imgproxy/imgproxy:v4.0.25
+    image: trafficlion/remediation-high-supabase-imgproxy:20261222
     networks:
       default: null
     restart: unless-stopped
@@ -260,6 +272,10 @@ services:
       source: ./volumes/storage
       target: /var/lib/storage
       type: bind
+    pull_policy: build
+    build:
+      context: ./runtime-security-high-20261222
+      dockerfile: Dockerfile.imgproxy
   meta:
     depends_on:
       db:
@@ -283,14 +299,14 @@ services:
       - fetch('http://localhost:8080/health').then((r) => {if (r.status !== 200) throw
         new Error(r.status)})
       timeout: 5s
-    image: trafficlion/remediation-supabase-meta17-patched:20261221
+    image: trafficlion/remediation-high-supabase-meta:20261222-runtime
     init: true
     networks:
       default: null
     restart: unless-stopped
     pull_policy: build
     build:
-      context: ./runtime-security-pg17-20261221
+      context: ./runtime-security-high-20261222
       dockerfile: Dockerfile.meta
   realtime:
     command:
@@ -331,7 +347,7 @@ services:
       - CMD-SHELL
       - 'curl -sSfL --head -o /dev/null -H "Authorization: Bearer ${ANON_KEY}" http://localhost:4000/api/tenants/realtime-dev/health'
       timeout: 5s
-    image: supabase/realtime:v2.190.20
+    image: trafficlion/remediation-high-supabase-realtime:20261222
     networks:
       default: null
     restart: unless-stopped
@@ -343,6 +359,10 @@ services:
       source: ./volumes/realtime/docker-entrypoint.sh
       target: /docker-entrypoint.sh
       type: bind
+    pull_policy: build
+    build:
+      context: ./runtime-security-high-20261222
+      dockerfile: Dockerfile.realtime
   rest:
     command:
     - postgrest
@@ -410,7 +430,7 @@ services:
       - --spider
       - http://storage:5000/status
       timeout: 5s
-    image: supabase/storage-api:v1.112.8
+    image: trafficlion/remediation-high-supabase-storage:20261222-runtime
     networks:
       default: null
     restart: unless-stopped
@@ -421,6 +441,10 @@ services:
       source: ./volumes/storage
       target: /var/lib/storage
       type: bind
+    pull_policy: build
+    build:
+      context: ./runtime-security-high-20261222
+      dockerfile: Dockerfile.storage
   studio:
     depends_on:
       analytics:
@@ -464,7 +488,7 @@ services:
       - fetch('http://localhost:3000/api/platform/profile').then((r) => {if (r.status
         !== 200) throw new Error(r.status)})
       timeout: 10s
-    image: supabase/studio:2026.12.21-sha-0ceff90
+    image: trafficlion/remediation-high-supabase-studio:20261222-runtime
     init: true
     networks:
       default: null
@@ -483,6 +507,10 @@ services:
       source: ./volumes/functions
       target: /app/edge-functions
       type: bind
+    pull_policy: build
+    build:
+      context: ./runtime-security-high-20261222
+      dockerfile: Dockerfile.studio
   supavisor:
     command:
     - /bin/sh
@@ -525,7 +553,7 @@ services:
       - /dev/null
       - http://127.0.0.1:4000/api/health
       timeout: 5s
-    image: supabase/supavisor:2.10.6
+    image: trafficlion/remediation-high-supabase-supavisor:20261222
     networks:
       default: null
     restart: unless-stopped
@@ -537,6 +565,10 @@ services:
       source: ./volumes/pooler/pooler.exs
       target: /etc/pooler/pooler.exs
       type: bind
+    pull_policy: build
+    build:
+      context: ./runtime-security-high-20261222
+      dockerfile: Dockerfile.supavisor
   vector:
     command:
     - --config
@@ -555,7 +587,7 @@ services:
       - CMD-SHELL
       - wget --no-verbose --tries=1 --spider http://vector:9001/health
       timeout: 5s
-    image: timberio/vector:0.62.0-alpine
+    image: trafficlion/remediation-high-supabase-vector:20261222
     networks:
       default: null
     restart: unless-stopped
@@ -575,6 +607,10 @@ services:
       source: ${DOCKER_SOCKET_LOCATION}
       target: /var/run/docker.sock
       type: bind
+    pull_policy: build
+    build:
+      context: ./runtime-security-high-20261222
+      dockerfile: Dockerfile.vector
   kong:
     dns_opt:
     - ndots:1
@@ -599,7 +635,7 @@ services:
       - CMD-SHELL
       - timeout 1 bash -c '</dev/tcp/127.0.0.1/8000'
       timeout: 5s
-    image: envoyproxy/envoy:v1.39.6
+    image: trafficlion/remediation-high-supabase-kong:20261222
     networks:
       default:
         aliases:
@@ -632,6 +668,10 @@ services:
       source: ./volumes/api/envoy/docker-entrypoint.sh
       target: /docker-entrypoint.sh
       type: bind
+    pull_policy: build
+    build:
+      context: ./runtime-security-high-20261222
+      dockerfile: Dockerfile.kong
 volumes:
   db-config:
     name: traffic-lion_supabase_db-config-pg17

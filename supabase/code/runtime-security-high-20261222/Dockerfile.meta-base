@@ -1,0 +1,9 @@
+FROM trafficlion/remediation-tar8-public:20261222 AS tar8
+FROM trafficlion/remediation-supabase-packages:20261222 AS packages
+FROM trafficlion/remediation-supabase-meta17-patched:20261221
+USER root
+RUN rm -rf /usr/local/lib/node_modules/npm/node_modules/tar /usr/src/app/node_modules/fast-uri /usr/src/app/node_modules/ajv/node_modules/fast-uri
+COPY --from=tar8 /out/tar /usr/local/lib/node_modules/npm/node_modules/tar
+COPY --from=packages /out/fast-uri2 /usr/src/app/node_modules/fast-uri
+COPY --from=packages /out/fast-uri3 /usr/src/app/node_modules/ajv/node_modules/fast-uri
+RUN npm --version && node -e "require('fast-uri');require('ajv')"

@@ -1,0 +1,6 @@
+FROM trafficlion/remediation-tar7-public:20261222 AS tar7
+FROM trafficlion/remediation-high-supabase-meta:20261222
+USER root
+RUN rm -rf /usr/local/lib/node_modules/npm/node_modules/tar
+COPY --from=tar7 /out/tar /usr/local/lib/node_modules/npm/node_modules/tar
+RUN set -eu; export PATH=/usr/local/bin:$PATH; mkdir -p /tmp/high-npm-fixture /tmp/high-npm-install; cd /tmp/high-npm-fixture; echo '{"name":"high-qa-fixture","version":"1.0.0"}' > package.json; npm pack --offline --ignore-scripts; cd /tmp/high-npm-install; npm init -y >/dev/null; npm install --offline --ignore-scripts --no-audit --no-fund /tmp/high-npm-fixture/high-qa-fixture-1.0.0.tgz; node -e "require('assert').equal(require('high-qa-fixture/package.json').version,'1.0.0')"; rm -rf /tmp/high-npm-fixture /tmp/high-npm-install

@@ -1,0 +1,3 @@
+FROM node:22.24.0-bookworm-slim
+WORKDIR /tmp/tl-pack
+RUN npm pack --ignore-scripts undici@6.29.1 && mkdir -p /out/undici && tar -xzf undici-6.29.1.tgz -C /out/undici --strip-components=1 && node -e "console.log(require('/out/undici/package.json').version);require('/out/undici')"

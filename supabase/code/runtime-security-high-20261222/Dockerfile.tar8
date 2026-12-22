@@ -1,0 +1,3 @@
+FROM node:22.24.0-bookworm-slim
+WORKDIR /tmp/tl-pack
+RUN npm pack --ignore-scripts tar@8.1.12 && mkdir -p /out/tar && tar -xzf tar-8.1.12.tgz -C /out/tar --strip-components=1 && node -e "const p=require('/out/tar/package.json');if(p.version!=='8.1.12'||Object.keys(p.dependencies||{}).length)process.exit(1);require('/out/tar')"

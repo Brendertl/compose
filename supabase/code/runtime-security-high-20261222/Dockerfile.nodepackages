@@ -1,0 +1,4 @@
+FROM node:22.24.0-bookworm-slim
+WORKDIR /tmp/tl-pack
+RUN npm pack --ignore-scripts fast-uri@2.4.6 fast-uri@3.1.7 systeminformation@5.33.16 ws@8.23.0 && mkdir -p /out/fast-uri2 /out/fast-uri3 /out/systeminformation /out/ws && tar -xzf fast-uri-2.4.6.tgz -C /out/fast-uri2 --strip-components=1 && tar -xzf fast-uri-3.1.7.tgz -C /out/fast-uri3 --strip-components=1 && tar -xzf systeminformation-5.33.16.tgz -C /out/systeminformation --strip-components=1 && tar -xzf ws-8.23.0.tgz -C /out/ws --strip-components=1
+RUN node -e "for(const n of ['fast-uri2','fast-uri3','systeminformation','ws']){const p=require('/out/'+n+'/package.json');console.log(p.name,p.version,JSON.stringify(p.dependencies||{}))}"

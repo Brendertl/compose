@@ -1,0 +1,4 @@
+FROM golang:1.27.5-bookworm
+WORKDIR /src
+RUN git clone --depth 1 --branch 1.20 https://github.com/tianon/gosu.git /src/gosu && cd /src/gosu && CGO_ENABLED=0 go build -v -trimpath -ldflags="-d -w" -buildvcs=true -o /out/gosu .
+RUN /out/gosu --version && /out/gosu nobody id -u

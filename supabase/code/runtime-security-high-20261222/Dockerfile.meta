@@ -1,0 +1,3 @@
+FROM trafficlion/remediation-high-supabase-meta:20261222-compat
+USER root
+RUN rm -rf /usr/local/lib/node_modules/npm && rm -f /usr/local/bin/npm /usr/local/bin/npx && node --version

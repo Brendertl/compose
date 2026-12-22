@@ -1,0 +1,4 @@
+FROM supabase/realtime:v2.190.20
+USER root
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --with-new-pkgs && apt-get clean && rm -rf /var/lib/apt/lists/*
+USER nobody

@@ -1,0 +1,11 @@
+FROM trafficlion/remediation-tar8-public:20261222 AS tar8
+FROM trafficlion/remediation-supabase-packages:20261222 AS packages
+FROM trafficlion/remediation-undici-public:20261222 AS undici
+FROM supabase/storage-api:v1.112.8
+USER root
+RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar /usr/local/lib/node_modules/npm/node_modules/undici /app/node_modules/systeminformation /app/node_modules/ws
+COPY --from=tar8 /out/tar /usr/local/lib/node_modules/npm/node_modules/tar
+COPY --from=undici /out/undici /usr/local/lib/node_modules/npm/node_modules/undici
+COPY --from=packages /out/systeminformation /app/node_modules/systeminformation
+COPY --from=packages /out/ws /app/node_modules/ws
+RUN npm --version && node -e "require('systeminformation');require('ws')"

@@ -1,0 +1,5 @@
+FROM trafficlion/remediation-gosu-public:20261222 AS gosu
+FROM trafficlion/remediation-supabase-pg17-patched:20261221
+USER root
+COPY --from=gosu /out/gosu /usr/local/bin/gosu
+RUN chmod 0755 /usr/local/bin/gosu && gosu --version && gosu postgres id -u

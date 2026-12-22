@@ -1,0 +1,6 @@
+FROM trafficlion/remediation-tar8-public:20261222 AS tar8
+FROM supabase/studio:2026.12.21-sha-0ceff90
+USER root
+RUN rm -rf /usr/local/lib/node_modules/pnpm/dist/node_modules/tar
+COPY --from=tar8 /out/tar /usr/local/lib/node_modules/pnpm/dist/node_modules/tar
+RUN pnpm --version
